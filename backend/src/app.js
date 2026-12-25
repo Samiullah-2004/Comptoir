@@ -12,6 +12,10 @@ const typeDefs = require("./graphql/typeDefs");
 const resolvers = require("./graphql/resolvers");
 const prisma = require("./prisma");
 const { verifyToken } = require("./utils/auth");
+const { attachRealtime } = require("./realtime");
+const { mountWebhooks } = require("./webhooks");
+const { queryLimits } = require("./graphql/queryLimits");
+const { proxyHops, warnAboutHops } = require("./utils/proxy");
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -28,6 +32,13 @@ function formatError(formattedError, error) {
   const name = original?.constructor?.name || "";
 
   if (name.startsWith("PrismaClient")) {
+    if (original.code === "P2025") {
+      return {
+        message: "That was not found. It may have been removed already.",
+        extensions: { code: "NOT_FOUND" },
+      };
+    }
+
     console.error("[database]", original.message);
     const unreachable =
       name === "PrismaClientInitializationError" ||
@@ -46,22 +57,21 @@ function formatError(formattedError, error) {
 async function createApp({ prismaClient } = {}) {
   const db = prismaClient || prisma;
   const app = express();
+  const hops = proxyHops();
+  app.set("trust proxy", hops);
   const httpServer = createServer(app);
 
   const io = new Server(httpServer, {
     cors: { origin: allowedOrigins },
   });
 
-  io.on("connection", (socket) => {
-    socket.on("joinOrderRoom", (orderId) => {
-      if (typeof orderId === "string") socket.join(`order:${orderId}`);
-    });
-  });
+  attachRealtime(io, db);
 
   const apolloServer = new ApolloServer({
     typeDefs,
     resolvers,
     formatError,
+    validationRules: [queryLimits],
     includeStacktraceInErrorResponses: !isProduction,
   });
   await apolloServer.start();
@@ -82,19 +92,23 @@ async function createApp({ prismaClient } = {}) {
     }
   });
 
+  mountWebhooks(app, { prisma: db, io });
+
   app.use(
     "/graphql",
+    warnAboutHops(hops),
     cors({ origin: allowedOrigins }),
     json({ limit: "1mb" }),
     expressMiddleware(apolloServer, {
       context: async ({ req }) => {
         const authHeader = req.headers.authorization || "";
-        const token = authHeader.replace("Bearer ", "");
-        const payload = verifyToken(token);
+        const token = authHeader.replace(/^Bearer\s*/, "");
+        const userId = verifyToken(token)?.userId || null;
         return {
           prisma: db,
-          userId: payload?.userId || null,
-          role: payload?.role || null,
+          userId,
+          loginRejected: Boolean(token) && !userId,
+          ip: req.ip,
           io,
         };
       },

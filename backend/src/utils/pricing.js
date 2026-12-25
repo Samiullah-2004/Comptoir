@@ -4,14 +4,22 @@ const DELIVERY_FEE = 150;
 const TAX_RATE = 0.05;
 const MAX_QUANTITY_PER_ITEM = 50;
 
-function calculateTotals(subtotal) {
+// Stripe charges whole paisa, so every stored amount is rounded to the same precision.
+// This also removes float noise such as 500.2500000000001.
+function roundMoney(amount) {
+  return Math.round(amount * 100) / 100;
+}
+
+function calculateTotals(rawSubtotal, fulfilment = 'DELIVERY') {
+  const subtotal = roundMoney(rawSubtotal);
+  const deliveryFee = fulfilment === 'PICKUP' ? 0 : DELIVERY_FEE;
   const tax = Math.round(subtotal * TAX_RATE);
   return {
     subtotal,
-    deliveryFee: DELIVERY_FEE,
+    deliveryFee,
     tax,
-    total: subtotal + DELIVERY_FEE + tax,
+    total: roundMoney(subtotal + deliveryFee + tax),
   };
 }
 
-module.exports = { DELIVERY_FEE, TAX_RATE, MAX_QUANTITY_PER_ITEM, calculateTotals };
+module.exports = { DELIVERY_FEE, TAX_RATE, MAX_QUANTITY_PER_ITEM, roundMoney, calculateTotals };
