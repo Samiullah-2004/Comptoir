@@ -20,11 +20,11 @@ if (PLAY_INTRO) {
 }
 
 /** 3D not ready by now? The same card drops without it. */
-const WAIT_MS = 3200
+const WAIT_MS = 5000
 /** From letting go of the card to lifting the curtain. */
 const SHOW_MS = 3200
-/** Whatever happens, the site opens. */
-const LIMIT_MS = 9000
+/** Whatever happens, the site opens. Later than the card can take on a slow connection (PARTS_MS in cardArt.ts). */
+const LIMIT_MS = 12000
 const EXIT_MS = 850
 
 const CAMERA = 18

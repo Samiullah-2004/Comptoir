@@ -54,12 +54,18 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, y: number, size: n
 const display = (px: number) => `${px}px Shrikhand, "Cooper Black", serif`
 const ui = (weight: number) => (px: number) => `${weight} ${px}px "Figtree Variable", system-ui, sans-serif`
 
+/** On a slow connection the card is printed with what has arrived by then. */
+const PARTS_MS = 6000
+const inTime = <T,>(part: Promise<T>) =>
+  Promise.race([part.catch(() => null), new Promise<null>((resolve) => setTimeout(resolve, PARTS_MS, null))])
+
 function loadParts() {
+  // Nothing that is late or missing is a reason to go without a card.
   return Promise.all([
-    loadImage('/logo-mark.png'),
-    // A font that will not load is no reason to go without a card.
-    document.fonts.load(display(100), `0123456789Welcome${brand.name}`).catch(() => null),
-    document.fonts.load(ui(700)(50), 'Aa').catch(() => null),
+    // index.html asks for it early, under the same address.
+    inTime(loadImage('/logo-card.webp')),
+    inTime(document.fonts.load(display(100), `0123456789Welcome${brand.name}`)),
+    inTime(document.fonts.load(ui(700)(50), 'Aa')),
   ])
 }
 

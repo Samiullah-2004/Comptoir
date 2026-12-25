@@ -53,7 +53,13 @@
 
       // Play the opening (src/components/Intro.tsx)? Every time the site is opened on its home
       // page, but not for a link to one dish.
-      if (location.pathname === '/' && !/[?&]dish=/.test(location.search) && !still && !skip) root.setAttribute('data-intro', '');
+      if (location.pathname === '/' && !/[?&]dish=/.test(location.search) && !still && !skip) {
+        root.setAttribute('data-intro', '');
+        // The logo on the card: small, and ahead of the photos behind it.
+        var logo = document.createElement('link');
+        logo.rel = 'preload'; logo.as = 'image'; logo.fetchPriority = 'high'; logo.href = '/logo-card.webp';
+        document.head.appendChild(logo);
+      }
     </script>
     <style>
       /* The first frame, on screen before anything has loaded. Same sizes as Intro.css. */

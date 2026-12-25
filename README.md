@@ -120,7 +120,7 @@ Backend, in `backend/.env` ([example](backend/.env.example)):
 | `TRUST_PROXY_HOPS` | no | Number of proxies in front of the server. Default `1` |
 | `CHATSPARK_URL`, `CHATSPARK_BOT_ID` | no | Chatbot service for questions the chef in the corner cannot answer by himself. Set one to empty to do without it |
 
-Frontend, in `frontend/.env`: `VITE_GRAPHQL_URL` and `VITE_SOCKET_URL`. Both default to `localhost:4000`.
+Frontend, in `frontend/.env`: `VITE_GRAPHQL_URL`, the address of the API (default `http://localhost:4000/graphql`). Live updates use the same server; set `VITE_SOCKET_URL` only if they run somewhere else.
 
 ### With Docker
 
@@ -162,7 +162,7 @@ The demo runs on Vercel (site), Render (API), Supabase (database) and Cloudinary
 1. **Database first.** Run `npm run db:deploy` before the new API starts. When updating an older Comptoir, also run `npm run db:update-menu`, which refreshes descriptions and keeps prices and orders.
 2. **API.** Start it with `npm start` and set the values above.
 3. **Stripe.** Add a webhook for `https://<your API>/webhooks/stripe` with the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`, then put its secret in `STRIPE_WEBHOOK_SECRET`.
-4. **Site.** Build `frontend/` with the two `VITE_` values pointing at the API.
+4. **Site.** Build `frontend/` with `VITE_GRAPHQL_URL` pointing at the API.
 5. **Only when updating a Comptoir from before December 2026:** run `npm run db:recover-paid`. It lists orders that were paid on the old version but had not reached the kitchen yet. Check them in Stripe, then run it again with `-- --yes`.
 6. **Check the log.** Open the site once. If the API log shows a `[proxy]` warning, set `TRUST_PROXY_HOPS` to the number it suggests, or all customers will share one rate limit.
 
