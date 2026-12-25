@@ -12,6 +12,15 @@ test('the opening plays on every visit and hands over to the page', async ({ pag
   }
 })
 
+// On a slow connection the page once opened before the card had come.
+test('the card also drops when its logo never arrives', async ({ page }) => {
+  await page.route('**/logo-card.webp', () => {})
+  await page.goto('/', { waitUntil: 'commit' })
+  await expect(page.locator('.intro canvas').first()).toBeVisible({ timeout: 25_000 })
+  await expect(page.locator('.intro')).toHaveCount(0, { timeout: 25_000 })
+  await expect(page.getByRole('button', { name: 'Order now' })).toBeVisible()
+})
+
 test('the opening can be skipped', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Skip' }).click()
