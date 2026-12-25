@@ -1,0 +1,14 @@
+/* The small pizza in the chat while he is thinking: up, a turn, and caught again. */
+@keyframes chef-toss {
+  0%, 100% { transform: translateY(5px) rotate(0) scale(1, 0.9); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  48% { transform: translateY(-13px) rotate(190deg); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  92% { transform: translateY(5px) rotate(360deg) scale(1.06, 0.9); }
+}
+
+@keyframes chef-toss-shadow {
+  0%, 92%, 100% { transform: scale(1); opacity: 0.4; }
+  48% { transform: scale(0.5); opacity: 0.15; }
+}
+
+.chef-toss { animation: chef-toss 0.95s infinite; }
+.chef-toss-shadow { animation: chef-toss-shadow 0.95s ease-in-out infinite; }

@@ -2,72 +2,106 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The opening: food beside the words, or above them. HeroSlides uses the same query. */
+@custom-variant side (@media (min-width: 540px) and (orientation: landscape));
+@custom-variant squat (@media (max-height: 700px) and (orientation: portrait));
+@custom-variant low (@media (max-height: 560px) and (min-width: 540px) and (orientation: landscape));
+
+/*
+  Rebranding for another restaurant? The colours below plus src/config/brand.ts
+  are the only two places you need to touch. See docs/UPGRADE_PLAN.md.
+*/
 @theme {
-  --font-display: "Playfair Display", serif;
-  --font-ui: "Inter", sans-serif;
+  --font-display: "Shrikhand", "Cooper Black", Georgia, serif;
+  --font-ui: "Figtree Variable", "Figtree", system-ui, sans-serif;
 
-  --color-bg: #F8F0F0;
-  --color-surface: #FFFDFC;
-  --color-accent: #6B1028;
-  --color-accent-hover: #560C20;
-  /* Accent for text/icons; the fill accent is too dark to read on dark surfaces. */
-  --color-accent-fg: #6B1028;
-  --color-text: #241C1D;
-  --color-text-secondary: #706668;
-  --color-border: #E4D8D8;
-  --color-success: #315C43;
-  --color-admin: #B8860B;
-  --color-admin-hover: #9A6F09;
+  --color-bg: #FBF3F1;
+  --color-surface: #FFFFFF;
+  --color-raised: #F5E6E3;
+  --color-border: #E8D3CF;
+  --color-text: #2A0812;
+  --color-text-secondary: #74505A;
 
-  --radius-btn: 6px;
-  --radius-card: 10px;
-  --radius-lg: 12px;
+  /* The one main action on any screen, and the label that sits on it. */
+  --color-accent: #7A1230;
+  --color-accent-hover: #5E0C24;
+  --color-on-accent: #FFF6E6;
+  /* Prices, links and icons: readable as text on bg and surface. */
+  --color-accent-fg: #7A1230;
+
+  /* Burgundy panels that carry cream text. Same in both themes. */
+  --color-tile: #4A0F20;
+  --color-stage: #5E1228;
+  /* The black slate the food was photographed on. Photos keep their own colours: no tint, no blend. */
+  --color-slate: #0B0B0C;
+  --color-cream: #FBEFD9;
+  --color-mustard: #E9B23C;
+  --color-tomato: #C8431B;
+  --color-success: #2C6A45;
+
+  --radius-btn: 999px;
+  --radius-card: 20px;
+  --radius-panel: 28px;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+  --animate-drift: drift 16s ease-in-out infinite alternate;
 
   @keyframes shimmer {
     100% {
       transform: translateX(100%);
     }
   }
+
+  @keyframes drift {
+    from {
+      transform: translate3d(-1%, 0.6%, 0) scale(1);
+    }
+    to {
+      transform: translate3d(1%, -1%, 0) scale(1.035);
+    }
+  }
 }
 
 .dark {
-  --color-bg: #161616;
-  --color-surface: #202020;
-  --color-accent: #8C1836;
-  --color-accent-hover: #A52648;
-  --color-accent-fg: #EF7F98;
-  --color-text: #F8F1E8;
-  --color-text-secondary: #B9B0B0;
-  --color-border: #383334;
-  --color-success: #6E9B79;
-  --color-admin: #D4A017;
-  --color-admin-hover: #E8B62E;
+  --color-bg: #1E060D;
+  --color-surface: #2C0A15;
+  --color-raised: #3B101F;
+  --color-border: #5A2434;
+  --color-text: #FBEFD9;
+  --color-text-secondary: #D3B2AB;
+  --color-accent: #E9B23C;
+  --color-accent-hover: #F6C658;
+  --color-on-accent: #2A0812;
+  --color-accent-fg: #F2C35C;
+  --color-tomato: #E2552B;
+  --color-success: #8CC79A;
 }
 
 html {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
   -webkit-tap-highlight-color: transparent;
-}
-
-html::-webkit-scrollbar {
-  display: none;
+  scrollbar-color: var(--color-border) transparent;
 }
 
 body {
   font-family: var(--font-ui);
   background: var(--color-bg);
   color: var(--color-text);
-  transition: background-color 0.25s ease, color 0.25s ease;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  /* clip, not hidden: hidden would create a scroll container and break sticky. */
+  overflow-x: clip;
+}
+
+.font-display {
+  font-weight: 400;
+  line-height: 1;
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  background: var(--color-mustard);
+  color: #2A0812;
 }
 
 button,
@@ -80,21 +114,83 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline: 3px solid var(--color-accent-fg);
+  outline-offset: 3px;
 }
 
-/* Native <select> popups ignore most styles; at least match the theme. */
 select option {
   background: var(--color-surface);
   color: var(--color-text);
 }
 
+dialog {
+  color: inherit;
+}
+
 @layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 48px;
+    padding: 0.625rem 1.5rem;
+    border-radius: 999px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .btn:disabled {
+    opacity: 0.55;
+  }
+
+  .btn-primary {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-accent-hover);
+  }
+
+  .btn-secondary {
+    border: 1.5px solid var(--color-border);
+    color: var(--color-text);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--color-accent-fg);
+    background: var(--color-raised);
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    transition: background-color 0.18s ease;
+  }
+
+  /* Not on touch screens, where a tap would leave the button lit. */
+  @media (hover: hover) {
+    .icon-btn:hover:not(:disabled) {
+      background: var(--color-raised);
+    }
+  }
+
   .skeleton {
     position: relative;
     overflow: hidden;
-    background: var(--color-border);
+    background: var(--color-raised);
   }
 
   .skeleton::after {
@@ -105,7 +201,7 @@ select option {
     background: linear-gradient(
       90deg,
       transparent,
-      color-mix(in srgb, var(--color-surface) 55%, transparent),
+      color-mix(in srgb, var(--color-border) 70%, transparent),
       transparent
     );
     animation: var(--animate-shimmer);
@@ -113,7 +209,6 @@ select option {
 
   .no-scrollbar {
     scrollbar-width: none;
-    -ms-overflow-style: none;
   }
 
   .no-scrollbar::-webkit-scrollbar {
@@ -122,30 +217,61 @@ select option {
 
   .input-field {
     width: 100%;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    padding: 0.625rem 0.75rem;
-    background: transparent;
+    min-height: 48px;
+    border: 1.5px solid var(--color-border);
+    border-radius: 14px;
+    padding: 0.625rem 0.875rem;
+    background: var(--color-surface);
     color: var(--color-text);
+    font-size: 1rem; /* 16px stops iOS zooming on focus */
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
   .input-field:focus {
     outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 25%, transparent);
+    border-color: var(--color-accent-fg);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-fg) 28%, transparent);
+  }
+
+  .input-field[aria-invalid="true"] {
+    border-color: var(--color-tomato);
   }
 
   .input-field::placeholder {
     color: var(--color-text-secondary);
-    opacity: 0.7;
+    opacity: 0.9;
+  }
+
+  /* The opening. A little shorter than the screen so the menu shows below it; the
+     extra 32px sits under the menu's rounded top. Sticky only while it fits. */
+  .hero-stage {
+    position: sticky;
+    top: 0;
+    height: calc(88svh + 32px);
+    min-height: 540px;
+  }
+
+  @media (max-height: 539px) {
+    .hero-stage {
+      position: relative;
+    }
+  }
+
+  @media (max-height: 560px) and (min-width: 540px) and (orientation: landscape) {
+    .hero-stage {
+      position: sticky;
+      height: calc(92svh + 32px);
+      min-height: 330px;
+    }
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+/* Set by lib/motion.ts when a visitor turns the animations off. */
+[data-still] {
+  &,
+  & *,
+  & *::before,
+  & *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

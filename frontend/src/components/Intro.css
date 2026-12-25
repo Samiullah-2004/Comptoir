@@ -1,0 +1,123 @@
+/* The opening. Everything here moves on transform and opacity only, so it keeps
+   running while the browser is busy starting the app. */
+.intro {
+  --title: min(17vw, 11vh);
+  --card-x: 50%;
+  --card-y: 47%;
+}
+
+.intro-curtain {
+  background: var(--color-bg);
+}
+/* The hem of the curtain, below the screen until it lifts. */
+.intro-curtain::after {
+  content: "";
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto;
+  height: 14vh;
+  border-radius: 0 0 50% 50%;
+  background: inherit;
+}
+
+/* The lamp over the card. Goes on when the card lands. */
+.intro-lamp {
+  position: absolute;
+  left: var(--card-x);
+  top: var(--card-y);
+  width: 150vh;
+  height: 150vh;
+  margin: -75vh;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-mustard) 30%, transparent), color-mix(in srgb, var(--color-mustard) 9%, transparent) 45%, transparent);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.2s, transform 0.2s;
+}
+.intro-lamp[data-on] {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.9s ease-out, transform 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.intro-block {
+  position: absolute;
+  left: 50%;
+  bottom: calc(6vh + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  text-align: center;
+}
+.intro-title {
+  font-family: var(--font-display);
+  font-size: var(--title);
+  line-height: 1.1;
+  white-space: nowrap;
+  color: var(--color-text);
+  transform-origin: 0 0;
+}
+.intro-title span {
+  display: inline-block;
+}
+.intro-title > span {
+  animation: intro-letter 0.9s calc(0.12s + var(--i) * 0.055s) both
+    linear(0, 0.36 9%, 0.83 19%, 1.09 28%, 1.16 36%, 1.09 47%, 0.99 60%, 0.97 70%, 1);
+}
+@keyframes intro-letter {
+  from { transform: translateY(0.75em) rotate(9deg) scale(0.6); }
+}
+/* Its own quick fade: the spring overshoots, and opacity should not. */
+.intro-title > span > span {
+  animation: intro-appear 0.2s calc(0.12s + var(--i) * 0.055s) both;
+}
+@keyframes intro-appear {
+  from { opacity: 0; }
+}
+/* The thump of the card goes through the letters. */
+.intro-title[data-thump] > span > span {
+  animation: intro-thump 0.6s calc(var(--from) * 0.045s) cubic-bezier(0.3, 0, 0.3, 1);
+}
+@keyframes intro-thump {
+  30% { transform: translateY(-0.13em) rotate(-3deg); }
+  62% { transform: translateY(0.03em) rotate(1deg); }
+}
+
+.intro-bar {
+  width: 66%;
+  height: 3px;
+  margin: calc(var(--title) * 0.16) auto 0;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--color-border);
+}
+.intro-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--color-accent);
+  transform-origin: 0 50%;
+}
+.intro-bar [data-state="waiting"] {
+  width: 40%;
+  animation: intro-wait 1.1s ease-in-out infinite;
+}
+.intro-bar [data-state="playing"] {
+  animation: intro-fill var(--show) cubic-bezier(0.45, 0, 0.55, 1) both;
+}
+@keyframes intro-wait {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(260%); }
+}
+@keyframes intro-fill {
+  from { transform: scaleX(0); }
+}
+
+/* The card hangs on the left, with the name in the middle. Keep in step with useStage(). */
+@media (min-width: 1024px), (min-width: 640px) and (orientation: landscape) {
+  .intro {
+    --title: min(8.4vw, 22vh);
+    --card-x: 22%;
+  }
+  .intro-block {
+    top: 50%;
+    bottom: auto;
+    transform: translate(-50%, -50%);
+  }
+}

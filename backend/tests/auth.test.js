@@ -1,127 +1,100 @@
-import 'dotenv/config';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import bcrypt from 'bcrypt';
-import resolvers from '../src/graphql/resolvers.js';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { createContext, load } from './helpers/context.js';
 
-const { register, login } = resolvers.Mutation;
+const bcrypt = load('../node_modules/bcrypt');
+const { register, login } = load('graphql/resolvers').Mutation;
+const { RateLimiter, registerLimiter } = load('utils/rateLimit.js');
 
-function makeContext(overrides = {}) {
-  return {
-    prisma: {
-      user: {
-        findUnique: vi.fn(),
-        create: vi.fn(),
-      },
-    },
-    ...overrides,
-  };
-}
+const NEW_USER = { name: 'Sami', email: 'new@example.com', password: 'password123' };
+
+let context;
+beforeEach(() => {
+  context = createContext();
+});
 
 describe('register', () => {
-  let context;
-
-  beforeEach(() => {
-    context = makeContext();
-  });
-
   it('throws if the email is already in use', async () => {
-    context.prisma.user.findUnique.mockResolvedValue({ id: 'existing-user' });
-
-    await expect(
-      register(
-        null,
-        { name: 'Sami', email: 'taken@example.com', password: 'password123' },
-        context
-      )
-    ).rejects.toThrow('Email already in use');
+    await register(null, NEW_USER, context);
+    await expect(register(null, { ...NEW_USER, email: ' New@Example.com ' }, context)).rejects.toThrow(
+      'Email already in use',
+    );
   });
 
   it('hashes the password before storing it (never stores plain text)', async () => {
-    context.prisma.user.findUnique.mockResolvedValue(null);
-
-    let createdData;
-    context.prisma.user.create.mockImplementation(({ data }) => {
-      createdData = data;
-      return Promise.resolve({ id: 'user-1', ...data, role: 'CUSTOMER' });
-    });
-
-    await register(
-      null,
-      { name: 'Sami', email: 'new@example.com', password: 'password123' },
-      context
-    );
-
-    expect(createdData.passwordHash).toBeDefined();
-    expect(createdData.passwordHash).not.toBe('password123');
-
-    const matches = await bcrypt.compare('password123', createdData.passwordHash);
-    expect(matches).toBe(true);
+    const { user } = await register(null, NEW_USER, context);
+    expect(user.passwordHash).not.toBe('password123');
+    expect(await bcrypt.compare('password123', user.passwordHash)).toBe(true);
   });
 
   it('returns a token and the created user on success', async () => {
-    context.prisma.user.findUnique.mockResolvedValue(null);
-    context.prisma.user.create.mockResolvedValue({
-      id: 'user-1',
-      name: 'Sami',
-      email: 'new@example.com',
-      role: 'CUSTOMER',
-    });
-
-    const result = await register(
-      null,
-      { name: 'Sami', email: 'new@example.com', password: 'password123' },
-      context
-    );
-
+    const result = await register(null, NEW_USER, context);
     expect(result.token).toBeDefined();
     expect(result.user.email).toBe('new@example.com');
+  });
+
+  it('allows 20 accounts an hour from one address', async () => {
+    for (let i = 0; i < 20; i++) registerLimiter.take(context.ip);
+    await expect(register(null, NEW_USER, context)).rejects.toThrow('Too many accounts');
   });
 });
 
 describe('login', () => {
-  let context;
+  const attempt = (password, as = context) => login(null, { email: 'new@example.com', password }, as);
+  const fail = () => expect(attempt('wrong-password')).rejects.toThrow('Invalid email or password');
 
-  beforeEach(() => {
-    context = makeContext();
-  });
-
-  it('throws if no user exists with that email', async () => {
-    context.prisma.user.findUnique.mockResolvedValue(null);
-
-    await expect(
-      login(null, { email: 'nobody@example.com', password: 'password123' }, context)
-    ).rejects.toThrow('Invalid email or password');
-  });
-
-  it('throws if the password does not match', async () => {
-    const realHash = await bcrypt.hash('correct-password', 10);
-    context.prisma.user.findUnique.mockResolvedValue({
-      id: 'user-1',
-      email: 'user@example.com',
-      passwordHash: realHash,
-    });
-
-    await expect(
-      login(null, { email: 'user@example.com', password: 'wrong-password' }, context)
-    ).rejects.toThrow('Invalid email or password');
-  });
+  beforeEach(() => register(null, NEW_USER, context));
 
   it('returns a token when the password matches', async () => {
-    const realHash = await bcrypt.hash('correct-password', 10);
-    context.prisma.user.findUnique.mockResolvedValue({
-      id: 'user-1',
-      email: 'user@example.com',
-      passwordHash: realHash,
-      role: 'CUSTOMER',
-    });
-
-    const result = await login(
-      null,
-      { email: 'user@example.com', password: 'correct-password' },
-      context
-    );
-
+    const result = await attempt('password123');
     expect(result.token).toBeDefined();
-    expect(result.user.email).toBe('user@example.com');
+    expect(result.user.email).toBe('new@example.com');
+  });
+
+  it('answers a wrong password and an unknown email the same way, doing the same work', async () => {
+    const compare = vi.spyOn(bcrypt, 'compare');
+    await fail();
+    await expect(login(null, { email: 'nobody@example.com', password: 'x' }, context)).rejects.toThrow(
+      'Invalid email or password',
+    );
+    expect(compare).toHaveBeenCalledTimes(2);
+    expect(compare.mock.calls.every(([, hash]) => bcrypt.getRounds(hash) === 10)).toBe(true);
+    compare.mockRestore();
+  });
+
+  it('blocks the right password too after 10 failures, but only for that address', async () => {
+    for (let i = 0; i < 10; i++) await fail();
+    await expect(attempt('password123')).rejects.toThrow('Too many failed sign-in attempts');
+    await expect(attempt('password123', { ...context, ip: '198.51.100.1' })).resolves.toBeDefined();
+  });
+
+  it('does not count successful logins', async () => {
+    for (let i = 0; i < 12; i++) await attempt('password123');
+  });
+
+  it('counts parallel attempts', async () => {
+    const results = await Promise.allSettled(Array.from({ length: 15 }, () => attempt('wrong')));
+    const blocked = results.filter(({ reason }) => /Too many/.test(reason.message));
+    expect(blocked).toHaveLength(5);
+  });
+});
+
+describe('RateLimiter', () => {
+  it('forgets attempts once the window has passed', () => {
+    vi.useFakeTimers();
+    const limiter = new RateLimiter({ limit: 2, windowMs: 1000, message: 'Slow down' });
+    limiter.take('a');
+    vi.advanceTimersByTime(600);
+    limiter.take('a');
+    expect(() => limiter.take('a')).toThrow('Slow down');
+    vi.advanceTimersByTime(500);
+    limiter.take('a');
+    expect(() => limiter.take('a')).toThrow('Slow down');
+    vi.useRealTimers();
+  });
+
+  it('keeps a bounded number of keys', () => {
+    const limiter = new RateLimiter({ limit: 1, windowMs: 1000, message: '', maxKeys: 100 });
+    for (let i = 0; i < 1000; i++) limiter.take(`key-${i}`);
+    expect(limiter.hits.size).toBe(100);
   });
 });

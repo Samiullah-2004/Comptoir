@@ -1,18 +1,43 @@
+# The whole restaurant on one machine, with its own database:
+#   docker compose up --build   then open http://localhost:8080
 services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: comptoir
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   backend:
     build: ./backend
     ports:
-      - "4000:4000"
-    env_file:
-      - ./backend/.env
-    volumes:
-      - ./backend:/app
-      - /app/node_modules
-    command: npm run dev
+      - '4000:4000'
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/comptoir
+      DIRECT_URL: postgresql://postgres:postgres@db:5432/comptoir
+      JWT_SECRET: local-only-secret
+      FRONTEND_URL: http://localhost:8080
+      STORE_TIMEZONE: Asia/Karachi
+      # Set these in your shell to try card payments. Without them the shop takes cash only.
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "npm run db:deploy && node prisma/seed.js --if-empty && npm start"
 
   frontend:
     build: ./frontend
     ports:
-      - "8080:80"
+      - '8080:80'
     depends_on:
       - backend
+
+volumes:
+  db-data:

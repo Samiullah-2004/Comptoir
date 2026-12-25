@@ -9,6 +9,9 @@
     "build": "prisma generate",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
+    "db:update-menu": "node prisma/update-menu.js",
+    "db:recover-paid": "node prisma/recover-paid-orders.js",
+    "db:seed-demo": "node prisma/seed-demo.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "postinstall": "prisma generate"
