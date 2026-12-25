@@ -22,7 +22,7 @@ export default defineConfig([
       // Context files export their provider alongside the matching hook.
       'react-refresh/only-export-components': [
         'error',
-        { allowConstantExport: true, allowExportNames: ['useAuth', 'useCart', 'useTheme'] },
+        { allowConstantExport: true, allowExportNames: ['useAuth', 'useCart', 'useTheme', 'useToast'] },
       ],
     },
   },
