@@ -388,6 +388,8 @@ describe('what the kitchen sees', () => {
     expect(await active()).toEqual([cash.order.id]);
     expect(await Query.awaitingPaymentCount(null, {}, admin)).toBe(1);
 
+    // Orders are listed by when they reached the kitchen, so the payment has to come later than the cash order.
+    await new Promise((resolve) => setTimeout(resolve, 5));
     context.stripe.pay('cs_1');
     await confirm(card.token);
     expect(await active()).toEqual([cash.order.id, card.order.id]);
