@@ -21,7 +21,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
           cache-dependency-path: backend/package-lock.json
 
@@ -33,11 +33,6 @@ jobs:
 
       - name: Run tests
         run: npm test
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DIRECT_URL: ${{ secrets.DIRECT_URL }}
-          JWT_SECRET: ${{ secrets.JWT_SECRET }}
-          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
 
   frontend-build:
     name: Frontend build
@@ -53,7 +48,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
@@ -71,6 +66,22 @@ jobs:
     runs-on: ubuntu-latest
     needs: [backend-tests, frontend-build]
 
+    # A throwaway database. Tests place real orders, so they must never see production.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: comptoir
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/comptoir
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/comptoir
+      DEMO_PASSWORD: demo-password
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -78,15 +89,15 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install backend dependencies
         working-directory: backend
         run: npm ci
 
-      - name: Generate Prisma Client
+      - name: Create the database and load the menu
         working-directory: backend
-        run: npx prisma generate
+        run: npm run db:deploy && npm run db:seed && npm run db:seed-demo -- --yes
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -99,11 +110,6 @@ jobs:
       - name: Run Playwright tests
         working-directory: frontend
         run: npx playwright test
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DIRECT_URL: ${{ secrets.DIRECT_URL }}
-          JWT_SECRET: ${{ secrets.JWT_SECRET }}
-          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
 
       - name: Upload Playwright report on failure
         if: failure()
